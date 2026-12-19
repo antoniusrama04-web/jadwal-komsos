@@ -1369,9 +1369,11 @@ function getWarnaMusim(d){
    STATUS-SELESAI  : Label jabatan di bawah nama (19 Des 2026): editor mengisi kolom
                       "Jabatan" di Profil petugas (Kontrol PJ), tampil di daftar petugas dan
                       profil. Disimpan di petugas-list (bisa dibaca semua). Belum diuji di HP.
-   STATUS-BELUM    : Rencana tanda per tim (pjTimOperator / pjTimMedia / pjTimLapangan) dan
-                      role editor hanya untuk Anton & Bu Yani. Menunggu keputusan PJ Operator
-                      (A/B/C) dari pemilik. Belum dikerjakan.
+   STATUS-SELESAI  : Tanda per tim (19 Des 2026): pjTimOperator (Tim Operator: buat/ubah/
+                      hapus jadwal, WhatsApp, lihat absen), pjTimMedia (Tim Media).
+                      Role editor hanya Anton & Bu Yani. Fungsi bisaKelolaOperator() dan
+                      bisaKelolaMedia(). Pengumuman, akun, Kontrol PJ tetap editor saja.
+                      Belum diuji di HP & Firebase.
    STATUS-BELUM    : Menu bawah jadi Beranda+Profil (nomor 6), tombol Kembali + geser-back
                       lewat riwayat (nomor 7), hapus duplikat Tentang Aplikasi di ikon
                       atas & menu Profil (nomor 8), gating "pengembang" (nomor 9).
@@ -3254,7 +3256,7 @@ function buildJadwalCardsHtml(list){
         }else if(slotSudahLewatUntukAbsen(s)){
           badge = ' <svg class="ico ico-wait"><use href="#i-clock"/></svg>';
         }
-        const klik = (currentRole==='editor' && rec) ? ` onclick="lihatAbsen('${j.id}','${s.id}','${id}')" style="cursor:pointer;"` : '';
+        const klik = (bisaKelolaOperator() && rec) ? ` onclick="lihatAbsen('${j.id}','${s.id}','${id}')" style="cursor:pointer;"` : '';
         return `<span class="nm-row"><span class="nm-t">${nama}</span><span class="nm-b"${klik}>${badge.trim()}</span></span>`;
       });
       const sisaSeat = Math.max(0, 2 - s.petugas.length);
@@ -3286,9 +3288,9 @@ function buildJadwalCardsHtml(list){
       ${slots}
       <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
         ${tombolObrolan}
-        ${currentRole==='editor' ? `<button class="btn-secondary" onclick="shareWA('${j.id}')">Bagikan ke WhatsApp</button>` : ''}
-        ${currentRole==='editor' ? `<button class="btn-secondary" onclick="editJadwal('${j.id}')"><svg class="ico"><use href="#i-edit"/></svg> Edit</button>` : ''}
-        ${currentRole==='editor' ? `<button class="btn-secondary" style="color:var(--maroon); border-color:var(--maroon-bg);" onclick="hapusJadwal('${j.id}')">Hapus</button>` : ''}
+        ${bisaKelolaOperator() ? `<button class="btn-secondary" onclick="shareWA('${j.id}')">Bagikan ke WhatsApp</button>` : ''}
+        ${bisaKelolaOperator() ? `<button class="btn-secondary" onclick="editJadwal('${j.id}')"><svg class="ico"><use href="#i-edit"/></svg> Edit</button>` : ''}
+        ${bisaKelolaOperator() ? `<button class="btn-secondary" style="color:var(--maroon); border-color:var(--maroon-bg);" onclick="hapusJadwal('${j.id}')">Hapus</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -3692,8 +3694,12 @@ const STATUS_MEDIA = {menunggu:'Menunggu', terkonfirmasi:'Terkonfirmasi', ditola
 const INPUT_MEDIA = 'width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:12px; font-family:inherit; font-size:17px; background:var(--field-bg); color:#1A2033;';
 let mediaCache = [];
 
+// PJ Tim Operator (tanda pjTimOperator) boleh mengatur jadwal Tim Operator.
+function bisaKelolaOperator(){
+  return currentRole === 'editor' || !!(currentUserData && currentUserData.pjTimOperator === true);
+}
 function bisaKelolaMedia(){
-  return currentRole === 'editor' || !!(currentUserData && currentUserData.pjTim === true);
+  return currentRole === 'editor' || !!(currentUserData && currentUserData.pjTimMedia === true);
 }
 function namaPetugasMedia(pid){
   const p = petugasList.find(x=>x.id===pid);
