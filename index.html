@@ -1352,14 +1352,20 @@ function getWarnaMusim(d){
    STATUS-SELESAI  : Tim Media tampilan: layar menu sendiri (Jadwal Dokumentasi, Yearbook, Album Kegiatan) dengan ikon, daftar kartu pindah dari pop-up ke halaman Jadwal Dokumentasi. Belum diuji di HP.
    STATUS-SELESAI  : Tim Media tahap 3 (30 Sep 2026): tombol Bisa / Tidak bisa untuk diri sendiri di kartu; notifikasi ke petugas yang baru ditugaskan (fungsi media-konfirmasi.js & media-notif.js). Belum diuji di Firebase/HP.
    STATUS-SELESAI  : Tim Media tahap 4 (30 Sep 2026): Jadwal Dokumentasi jadi menu (Daftar Kartu, Rekap Dokumentasi). Rekap per bulan: jumlah tugas, Bisa/Menunggu/Tidak bisa, per peran. Belum diuji di HP.
-                      Status orang dipertahankan saat kartu diubah. Satu orang tidak boleh di dua
-                      slot. BELUM diuji di Firebase. Tombol Bisa/Tidak bisa (tahap 3) belum ada.
+                      (Status orang dipertahankan saat kartu diubah; satu orang tidak boleh di dua slot.)
    STATUS-SELESAI  : Tim Media perbaikan (1 Okt 2026): form Kartu Baru/Ubah dan detail kartu tidak muncul karena pop-up tidak dibuka sejak daftar pindah ke halaman; sudah ditambah perintah buka pop-up di formKartuMedia dan bukaDetailMedia. Belum diuji di HP.
-   STATUS-BELUM    : Tim Media tahap 3 (konfirmasi Bisa/Tidak bisa + notifikasi) dan tahap 4 (rekap).
-   STATUS-SELESAI  : Tombol Back untuk panel Beranda (19 Des 2026): perpindahan antar
-                      panel (Tim Media, Tim Operator, dll) kini tercatat di riwayat HP, jadi
-                      Back kembali ke menu Beranda. Lihat homePanelAktif & showHomePanel().
-                      Belum diuji di HP.
+   STATUS-SELESAI  : Tim Media kartu (19 Des 2026): kartu di Daftar Kartu kini pakai gaya
+                      .jadwal-card seperti kartu Tim Operator (garis aksen kiri), dengan badge
+                      jumlah "X dari 5 peran terisi" (titik hijau kalau penuh). Sudah dicek Anton.
+   STATUS-SELESAI  : Tim Media notifikasi penolakan (19 Des 2026): saat petugas menekan
+                      "Tidak bisa", netlify/functions/media-konfirmasi.js mengirim notifikasi
+                      ke akun PJ Media (pjTim === true) dan semua akun editor, kecuali orang
+                      yang menolak. Gagal kirim tidak membatalkan konfirmasi. index.html TIDAK
+                      berubah untuk ini. Belum diuji di Firebase/HP.
+   STATUS-SELESAI  : v1.11.0 (19 Des 2026): tombol Back panel Beranda (riwayat HP),
+                      tombol Back fisik lewat plugin @capacitor/app (butuh APK baru), kartu
+                      Tim Media seperti Tim Operator, notifikasi penolakan (server, lihat
+                      netlify/functions/media-konfirmasi.js). Belum diuji di HP.
    STATUS-BELUM    : Menu bawah jadi Beranda+Profil (nomor 6), tombol Kembali + geser-back
                       lewat riwayat (nomor 7), hapus duplikat Tentang Aplikasi di ikon
                       atas & menu Profil (nomor 8), gating "pengembang" (nomor 9).
@@ -1388,8 +1394,14 @@ function getWarnaMusim(d){
 
    Status "sudah dilihat" disimpan per-HP/browser lewat localStorage (bukan Firestore),
    jadi nggak perlu ubah Firestore Rules buat fitur ini. */
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 const CHANGELOG = [
+  {versi:'1.11.0', tanggal:'19 Des 2026', catatan:[
+    'Tombol Back di HP kini kembali ke layar sebelumnya, tidak langsung menutup aplikasi.',
+    {v:'Tim Media: lihat jadwal dokumentasi dan konfirmasi Bisa / Tidak bisa untuk tugasmu sendiri.',
+     t:'Tim Media: lihat jadwal dokumentasi dan konfirmasi Bisa / Tidak bisa untuk tugasmu sendiri. PJ bisa membuat kartu tugas dan melihat rekap per bulan.'},
+    {u:'pj', t:'Kalau ada petugas menekan "Tidak bisa", PJ Media dan editor langsung dapat notifikasi beserta alasannya.'}
+  ]},
   {versi:'1.10.0', tanggal:'30 Sep 2026', catatan:[
     'Semua emoji di tampilan diganti ikon garis satu gaya (menu, tombol, status absen, profil, obrolan), jadi lebih rapi dan warnanya ikut tema.',
     'Mode Terang dirapikan: latar tombol, badge, dan kartu kini ikut berubah sehingga kontrasnya nyaman dibaca.'
@@ -2656,7 +2668,6 @@ window.addEventListener('popstate', (e)=>{
     if(modalLocked){ history.pushState({modal:1}, ''); return; }
     sheetPushed = false; closeModal(); return;
   }
-  // Panel Beranda: Back dari panel kembali ke menu; maju lagi membuka panelnya.
   const panelState = e.state && e.state.panel;
   if(panelState && panelState !== homePanelAktif){ showHomePanel(panelState, true); return; }
   if(!panelState && homePanelAktif !== 'menu' && (!e.state || e.state.page === 'home')){
@@ -2664,6 +2675,22 @@ window.addEventListener('popstate', (e)=>{
   }
   goPage((e.state && e.state.page) || 'home', true);
 });
+// Tombol Back fisik di HP (Android, lewat plugin @capacitor/app di APK).
+// Di Chrome/web plugin ini tidak ada, jadi bagian ini dilewati dengan aman.
+(function(){
+  const CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if(!CapApp || !CapApp.addListener) return;
+  CapApp.addListener('backButton', ()=>{
+    let adaPop = false;
+    const onPop = ()=>{ adaPop = true; window.removeEventListener('popstate', onPop); };
+    window.addEventListener('popstate', onPop);
+    history.back();
+    setTimeout(()=>{
+      window.removeEventListener('popstate', onPop);
+      if(!adaPop && CapApp.exitApp) CapApp.exitApp();
+    }, 600);
+  });
+})();
 // Swipe ke bawah pada sheet untuk menutup (hanya kalau isi sheet sedang di posisi paling atas).
 (function(){
   let y0=null, dy=0, t0=0;
@@ -3764,11 +3791,13 @@ function renderDaftarMedia(){
   const kartu = mediaCache.map(k=>{
     const terisi = (k.peran||[]).filter(r=>r.petugas && r.petugas.length).length;
     const misa = (k.misa||[]).map(m=>m.jam).join(', ');
-    return `<div class="peng-card" style="cursor:pointer;" onclick="bukaDetailMedia('${k.id}')">
-      <div style="font-family:'Sora',sans-serif; font-weight:700; font-size:20px; color:var(--text); margin-bottom:6px;">${escapeHtml(k.kegiatan)}</div>
-      <div style="font-size:16px; color:var(--muted);">${escapeHtml(tglMedia(k.tanggal))}</div>
-      <div style="font-size:16px; color:var(--muted);">Misa: ${escapeHtml(misa || '-')}</div>
-      <div style="font-size:16px; color:var(--text); margin-top:6px;">${terisi} dari 5 peran terisi</div>
+    const penuh = terisi===5;
+    const judulKls = k.kegiatan && k.kegiatan.length>58 ? ' judul-sm' : (k.kegiatan && k.kegiatan.length>40 ? ' judul-md' : '');
+    return `<div class="jadwal-card" style="cursor:pointer;" onclick="bukaDetailMedia('${k.id}')">
+      <div class="judul${judulKls}">${escapeHtml(k.kegiatan)}</div>
+      <div class="musim-badge"><span class="dot" style="background:${penuh?'var(--green)':'var(--muted)'};"></span>${terisi} dari 5 peran terisi</div>
+      <div style="font-size:17px; color:var(--text);">${escapeHtml(tglMedia(k.tanggal))}</div>
+      <div style="font-size:16px; color:var(--muted); margin-top:2px;">Misa: ${escapeHtml(misa || '-')}</div>
     </div>`;
   }).join('');
   const tombol = bisaKelolaMedia() ? `<button class="btn-primary" style="width:100%; margin-bottom:16px;" onclick="formKartuMedia(null)">＋ Buat Kartu Tugas</button>` : '';
@@ -4006,8 +4035,6 @@ let homePanelAktif = 'menu';
 function showHomePanel(name, dariPop){
   if(!dariPop && name !== homePanelAktif){
     if(name === 'menu'){
-      // Kembali ke menu lewat tombol di layar: pakai Back supaya riwayat ikut rapi.
-      // Tampilannya diubah oleh popstate (dariPop = true).
       try{ history.back(); return; }catch(e){}
     }else if(homePanelAktif === 'menu'){
       try{ history.pushState({panel:name}, ''); }catch(e){}
