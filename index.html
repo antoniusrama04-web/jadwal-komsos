@@ -895,9 +895,9 @@ nav.bottomnav button .ic-avatar-wrap > div{width:28px !important; height:28px !i
             <span class="hm-icon"><svg class="ico"><use href="#i-wrench"/></svg></span>
             <span class="hm-text"><span class="hm-label">Tim Lapangan</span><span class="hm-sub">(segera hadir)</span></span>
           </button>
-          <button class="home-menu-btn" onclick="fiturBelumTersedia('Tim Media')">
+          <button class="home-menu-btn" onclick="bukaTimMedia()">
             <span class="hm-icon"><svg class="ico"><use href="#i-camera"/></svg></span>
-            <span class="hm-text"><span class="hm-label">Tim Media</span><span class="hm-sub">(segera hadir)</span></span>
+            <span class="hm-label">Tim Media</span>
           </button>
           <button class="home-menu-btn" onclick="fiturBelumTersedia('Kalender DPP')">
             <span class="hm-icon"><svg class="ico"><use href="#i-calendar"/></svg></span>
@@ -1291,6 +1291,13 @@ function getWarnaMusim(d){
                       "(segera hadir)" & memunculkan toast lewat fiturBelumTersedia()),
                       Tentang Aplikasi, Kotak Saran. Isi lama (Jadwal Bulan Ini, Rekap
                       Jadwal, Rekap Absensi) pindah ke panel #homePanel-timOperator.
+   STATUS-SELESAI  : Tim Media tahap 1 (30 Sep 2026): aturan Firestore untuk penanda pjTim
+                      (diisi editor di Firebase Console) dan koleksi komsos-media (satu dokumen
+                      per kartu; baca semua yang login, tulis hanya editor atau PJ Tim).
+   STATUS-SELESAI  : Tim Media tahap 2 (30 Sep 2026): menu aktif, daftar kartu, buat, ubah, hapus.
+                      Status orang dipertahankan saat kartu diubah. Satu orang tidak boleh di dua
+                      slot. BELUM diuji di Firebase. Tombol Bisa/Tidak bisa (tahap 3) belum ada.
+   STATUS-BELUM    : Tim Media tahap 3 (konfirmasi Bisa/Tidak bisa + notifikasi) dan tahap 4 (rekap).
    STATUS-BELUM    : Menu bawah jadi Beranda+Profil (nomor 6), tombol Kembali + geser-back
                       lewat riwayat (nomor 7), hapus duplikat Tentang Aplikasi di ikon
                       atas & menu Profil (nomor 8), gating "pengembang" (nomor 9).
@@ -3566,6 +3573,212 @@ function renderRekap(){
 // Dipakai tombol yang fiturnya belum jadi (Tim Lapangan, Tim Media, Kalender DPP).
 function fiturBelumTersedia(nama){
   showToast(`Fitur ${nama} belum bisa dibuka karena sedang dikerjakan oleh pengembang.`);
+}
+
+/* ---------------- TIM MEDIA (tahap 2: daftar, buat, ubah, hapus kartu) ----------------
+   Data: koleksi komsos-media, satu dokumen per kartu. Aturan akses ada di firestore.rules.
+   5 peran tetap. Status tiap orang: menunggu / terkonfirmasi / ditolak.
+   Mengubah kartu TIDAK mereset status orang yang tetap di peran yang sama. */
+const MEDIA_COLLECTION = 'komsos-media';
+const PERAN_MEDIA = [
+  {kode:'videographer', label:'Videographer'},
+  {kode:'photo1', label:'Photographer 1'},
+  {kode:'photo2', label:'Photographer 2'},
+  {kode:'sortir', label:'Sortir & Upload Canva'},
+  {kode:'edit', label:'Edit'}
+];
+const STATUS_MEDIA = {menunggu:'Menunggu', terkonfirmasi:'Terkonfirmasi', ditolak:'Ditolak'};
+const INPUT_MEDIA = 'width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:12px; font-family:inherit; font-size:17px; background:var(--field-bg); color:#1A2033;';
+let mediaCache = [];
+
+function bisaKelolaMedia(){
+  return currentRole === 'editor' || !!(currentUserData && currentUserData.pjTim === true);
+}
+function namaPetugasMedia(pid){
+  const p = petugasList.find(x=>x.id===pid);
+  return p ? p.nama : '(tidak dikenal)';
+}
+async function muatMedia(){
+  const snap = await db.collection(MEDIA_COLLECTION).get();
+  mediaCache = snap.docs.map(d=>({id:d.id, ...d.data()}))
+    .sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||''));
+  return mediaCache;
+}
+function tglMedia(t){
+  if(!t) return '-';
+  return new Date(t+'T00:00').toLocaleDateString('id-ID',{weekday:'long', day:'2-digit', month:'long', year:'numeric'});
+}
+function statusChipMedia(s){
+  const warna = s==='terkonfirmasi' ? 'var(--green)' : (s==='ditolak' ? 'var(--maroon)' : 'var(--muted)');
+  return `<span style="font-size:16px; font-weight:700; color:${warna};">${STATUS_MEDIA[s]||STATUS_MEDIA.menunggu}</span>`;
+}
+function bukaTimMedia(){
+  document.getElementById('modalTitle').textContent = 'Tim Media';
+  document.getElementById('modalBody').innerHTML = '<div class="empty-note">Memuat...</div>';
+  document.getElementById('modalOverlay').classList.add('open');
+  muatMedia().then(renderDaftarMedia).catch(e=>{
+    console.error(e);
+    document.getElementById('modalBody').innerHTML = '<div class="empty-note">Daftar belum bisa dimuat. Coba lagi sebentar lagi.</div>';
+  });
+}
+function renderDaftarMedia(){
+  const kartu = mediaCache.map(k=>{
+    const terisi = (k.peran||[]).filter(r=>r.petugas && r.petugas.length).length;
+    const misa = (k.misa||[]).map(m=>m.jam).join(', ');
+    return `<div class="peng-card" style="cursor:pointer;" onclick="bukaDetailMedia('${k.id}')">
+      <div style="font-family:'Sora',sans-serif; font-weight:700; font-size:20px; color:var(--text); margin-bottom:6px;">${escapeHtml(k.kegiatan)}</div>
+      <div style="font-size:16px; color:var(--muted);">${escapeHtml(tglMedia(k.tanggal))}</div>
+      <div style="font-size:16px; color:var(--muted);">Misa: ${escapeHtml(misa || '-')}</div>
+      <div style="font-size:16px; color:var(--text); margin-top:6px;">${terisi} dari 5 peran terisi</div>
+    </div>`;
+  }).join('');
+  const tombol = bisaKelolaMedia() ? `<button class="btn-primary" style="width:100%; margin-bottom:16px;" onclick="formKartuMedia(null)">＋ Buat Kartu Tugas</button>` : '';
+  document.getElementById('modalBody').innerHTML = `
+    <div style="font-family:'Sora',sans-serif; font-weight:700; font-size:20px; margin-bottom:10px;">Jadwal Dokumentasi</div>
+    ${tombol}
+    ${kartu || '<div class="empty-note">Belum ada kartu tugas.</div>'}
+    <div class="peng-card" style="color:var(--muted); font-size:17px;">Yearbook <span>(segera hadir)</span></div>
+    <div class="peng-card" style="color:var(--muted); font-size:17px;">Album Kegiatan <span>(segera hadir)</span></div>`;
+}
+function bukaDetailMedia(id){
+  const k = mediaCache.find(x=>x.id===id);
+  if(!k){ bukaTimMedia(); return; }
+  const misa = (k.misa||[]).map(m=>m.jam).join(', ');
+  const peranHtml = PERAN_MEDIA.map(pm=>{
+    const r = (k.peran||[]).find(x=>x.kode===pm.kode) || {petugas:[]};
+    const orang = (r.petugas||[]).map(o=>`<div style="margin-top:6px; font-size:17px;">${escapeHtml(o.nama)} · ${statusChipMedia(o.status)}${(o.status==='ditolak' && o.alasan) ? `<div style="font-size:16px; color:var(--maroon);">Alasan: ${escapeHtml(o.alasan)}</div>` : ''}</div>`).join('');
+    const salah = (r.abSalahSatu && (r.petugas||[]).length>1) ? ' <span style="font-size:15px; color:var(--muted);">(salah satu)</span>' : '';
+    const cad = r.cadangan ? `<div style="font-size:16px; color:var(--muted); margin-top:6px;">Cadangan: ${escapeHtml(r.cadangan.nama)}</div>` : '';
+    const cat = r.catatan ? `<div style="font-size:16px; color:var(--muted); margin-top:6px;">Catatan: ${escapeHtml(r.catatan)}</div>` : '';
+    return `<div style="border-top:1px solid var(--line); padding:12px 0;">
+      <div style="font-weight:700; font-size:18px;">${pm.label}${salah}</div>
+      ${orang || '<div style="font-size:16px; color:var(--muted); margin-top:6px;">Belum ada petugas</div>'}
+      ${cad}${cat}</div>`;
+  }).join('');
+  const aksi = bisaKelolaMedia() ? `<div style="display:flex; gap:10px; margin-top:16px;"><button class="btn-secondary" style="flex:1;" onclick="formKartuMedia('${k.id}')">Edit</button><button class="btn-secondary" style="flex:1; color:var(--maroon);" onclick="hapusKartuMedia('${k.id}')">Hapus</button></div>` : '';
+  document.getElementById('modalTitle').textContent = 'Kartu Tugas';
+  document.getElementById('modalBody').innerHTML = `
+    <div style="font-family:'Sora',sans-serif; font-weight:700; font-size:22px;">${escapeHtml(k.kegiatan)}</div>
+    <div style="font-size:17px; color:var(--muted); margin-top:4px;">${escapeHtml(tglMedia(k.tanggal))}</div>
+    <div style="font-size:17px; margin-top:4px;">Misa: ${escapeHtml(misa||'-')}</div>
+    ${peranHtml}${aksi}
+    <button class="btn-secondary" style="width:100%; margin-top:16px;" onclick="bukaTimMedia()">← Kembali ke daftar</button>`;
+}
+function opsiPetugasMedia(sel){
+  const sorted = [...petugasList].filter(p=>!p.dihapus).sort((a,b)=>a.nama.localeCompare(b.nama));
+  return `<option value="">— kosong —</option>` + sorted.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${escapeHtml(p.nama)}</option>`).join('');
+}
+function formKartuMedia(id){
+  if(!bisaKelolaMedia()) return;
+  const k = id ? mediaCache.find(x=>x.id===id) : null;
+  document.getElementById('modalTitle').textContent = k ? 'Ubah Kartu' : 'Kartu Baru';
+  const misaVal = k ? (k.misa||[]).map(m=>m.jam).join(', ') : '';
+  const blokPeran = PERAN_MEDIA.map(pm=>{
+    const r = ((k && k.peran) ? k.peran : []).find(x=>x.kode===pm.kode) || {petugas:[], abSalahSatu:false, cadangan:null, catatan:''};
+    const a = r.petugas[0] ? r.petugas[0].id : '';
+    const b = r.petugas[1] ? r.petugas[1].id : '';
+    return `<div style="border-top:1px solid var(--line); padding:14px 0;">
+      <div style="font-weight:700; font-size:18px; margin-bottom:8px;">${pm.label}</div>
+      <label style="font-size:16px; color:var(--muted); display:block;">Petugas A</label>
+      <select id="mA_${pm.kode}" style="${INPUT_MEDIA}">${opsiPetugasMedia(a)}</select>
+      <label style="font-size:16px; color:var(--muted); display:block; margin-top:8px;">Petugas B (opsional)</label>
+      <select id="mB_${pm.kode}" style="${INPUT_MEDIA}">${opsiPetugasMedia(b)}</select>
+      <label style="font-size:17px; display:flex; gap:8px; align-items:center; margin-top:10px;"><input type="checkbox" id="mSalah_${pm.kode}" ${r.abSalahSatu?'checked':''}> A / B salah satu saja</label>
+      <label style="font-size:16px; color:var(--muted); display:block; margin-top:8px;">Cadangan</label>
+      <select id="mCad_${pm.kode}" style="${INPUT_MEDIA}">${opsiPetugasMedia(r.cadangan ? r.cadangan.id : '')}</select>
+      <label style="font-size:16px; color:var(--muted); display:block; margin-top:8px;">Catatan</label>
+      <input type="text" id="mCat_${pm.kode}" value="${escapeHtml(r.catatan||'')}" style="${INPUT_MEDIA}">
+    </div>`;
+  }).join('');
+  document.getElementById('modalBody').innerHTML = `
+    <label style="font-size:16px; color:var(--muted); display:block;">Nama kegiatan</label>
+    <input type="text" id="mKegiatan" value="${escapeHtml(k?k.kegiatan:'')}" maxlength="60" style="${INPUT_MEDIA}">
+    <label style="font-size:16px; color:var(--muted); display:block; margin-top:10px;">Tanggal</label>
+    <input type="date" id="mTanggal" value="${k?k.tanggal:''}" style="${INPUT_MEDIA}">
+    <label style="font-size:16px; color:var(--muted); display:block; margin-top:10px;">Jam misa (pisahkan dengan koma, mis. 06:00, 08:00)</label>
+    <input type="text" id="mMisa" value="${escapeHtml(misaVal)}" style="${INPUT_MEDIA}">
+    ${blokPeran}
+    <div id="mError" style="color:var(--maroon); font-size:16px; min-height:20px; margin-top:8px;"></div>
+    <button class="btn-primary" style="width:100%;" onclick="simpanKartuMedia('${k?k.id:''}')">Simpan Kartu</button>
+    <button class="btn-secondary" style="width:100%; margin-top:10px;" onclick="${k?`bukaDetailMedia('${k.id}')`:'bukaTimMedia()'}">Batal</button>`;
+}
+async function simpanKartuMedia(id){
+  const err = m=>{ document.getElementById('mError').textContent = m; };
+  err('');
+  const kegiatan = document.getElementById('mKegiatan').value.trim();
+  const tanggal = document.getElementById('mTanggal').value;
+  const misaTeks = document.getElementById('mMisa').value;
+  if(!kegiatan) return err('Nama kegiatan wajib diisi.');
+  if(!tanggal) return err('Tanggal wajib diisi.');
+  const jamList = [...new Set(misaTeks.split(',').map(x=>x.trim()).filter(Boolean))].sort();
+  if(!jamList.length) return err('Isi minimal satu jam misa.');
+  if(jamList.some(j=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(j))) return err('Format jam misa harus HH:MM, mis. 06:00.');
+  const lama = id ? mediaCache.find(x=>x.id===id) : null;
+  const dipakai = new Set(); // satu orang hanya boleh di satu slot pada satu kartu
+  const peran = [];
+  for(const pm of PERAN_MEDIA){
+    const idA = document.getElementById('mA_'+pm.kode).value;
+    const idB = document.getElementById('mB_'+pm.kode).value;
+    const idC = document.getElementById('mCad_'+pm.kode).value;
+    const salah = document.getElementById('mSalah_'+pm.kode).checked;
+    const catatan = document.getElementById('mCat_'+pm.kode).value.trim();
+    if(!idA && idB) return err(`${pm.label}: isi Petugas A dulu sebelum B.`);
+    for(const pid of [idA, idB, idC].filter(Boolean)){
+      if(dipakai.has(pid)) return err(`${namaPetugasMedia(pid)} dipilih lebih dari sekali di kartu ini. Satu orang hanya boleh di satu peran.`);
+      dipakai.add(pid);
+    }
+    const lamaR = lama && lama.peran ? lama.peran.find(x=>x.kode===pm.kode) : null;
+    const orangBaru = pid=>{
+      const lp = lamaR && (lamaR.petugas||[]).find(o=>o.id===pid);
+      return {
+        id: pid,
+        nama: namaPetugasMedia(pid),
+        status: lp ? (lp.status || 'menunggu') : 'menunggu',
+        alasan: (lp && lp.status==='ditolak') ? (lp.alasan||'') : ''
+      };
+    };
+    const petugasR = [idA, idB].filter(Boolean).map(orangBaru);
+    peran.push({
+      kode: pm.kode,
+      label: pm.label,
+      petugas: petugasR,
+      abSalahSatu: salah && petugasR.length > 1,
+      cadangan: idC ? {id:idC, nama:namaPetugasMedia(idC)} : null,
+      catatan: catatan
+    });
+  }
+  const sekarang = new Date().toISOString();
+  const data = {
+    kegiatan, tanggal,
+    misa: jamList.map(j=>({jam:j})),
+    peran,
+    dibuat: lama ? (lama.dibuat || sekarang) : sekarang,
+    oleh: lama ? (lama.oleh || '') : (currentUserData ? currentUserData.nama : ''),
+    diubah: sekarang,
+    diubahOleh: currentUserData ? currentUserData.nama : ''
+  };
+  try{
+    const ref = id ? db.collection(MEDIA_COLLECTION).doc(id) : db.collection(MEDIA_COLLECTION).doc();
+    await ref.set(data);
+    await muatMedia();
+    showToast('Kartu tersimpan.');
+    bukaDetailMedia(ref.id);
+  }catch(e){
+    console.error(e);
+    err('Gagal menyimpan. Periksa koneksi lalu coba lagi.');
+  }
+}
+async function hapusKartuMedia(id){
+  if(!bisaKelolaMedia()) return;
+  if(!confirm('Hapus kartu tugas ini? Tindakan ini tidak bisa dibatalkan.')) return;
+  try{
+    await db.collection(MEDIA_COLLECTION).doc(id).delete();
+    showToast('Kartu dihapus.');
+    bukaTimMedia();
+  }catch(e){
+    console.error(e);
+    showToast('Gagal menghapus. Coba lagi.');
+  }
 }
 
 function showHomePanel(name){
