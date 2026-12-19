@@ -985,7 +985,34 @@ nav.bottomnav button .ic-avatar-wrap > div{width:28px !important; height:28px !i
       <div id="homePanel-jadwalDok" class="home-panel">
         <div class="panel-back" onclick="showHomePanel('timMedia')"><span class="pb-arrow">&#8592;</span>Kembali ke Tim Media</div>
         <div class="section-title" style="font-size:25px; padding-bottom:10px; margin-bottom:14px;">Jadwal Dokumentasi</div>
+        <div class="section-sub">Pilih menu di bawah ini.</div>
+        <div class="home-menu">
+          <button class="home-menu-btn" onclick="showHomePanel('dokDaftar')">
+            <span class="hm-icon"><svg class="ico"><use href="#i-calendar"/></svg></span>
+            <span class="hm-label">Daftar Kartu</span>
+          </button>
+          <button class="home-menu-btn" onclick="showHomePanel('dokRekap')">
+            <span class="hm-icon"><svg class="ico"><use href="#i-bar-chart"/></svg></span>
+            <span class="hm-label">Rekap Dokumentasi</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="homePanel-dokDaftar" class="home-panel">
+        <div class="panel-back" onclick="showHomePanel('jadwalDok')"><span class="pb-arrow">&#8592;</span>Kembali ke Jadwal Dokumentasi</div>
+        <div class="section-title" style="font-size:25px; padding-bottom:10px; margin-bottom:14px;">Daftar Kartu</div>
         <div id="mediaListArea"><div class="empty-note">Memuat...</div></div>
+      </div>
+
+      <div id="homePanel-dokRekap" class="home-panel">
+        <div class="panel-back" onclick="showHomePanel('jadwalDok')"><span class="pb-arrow">&#8592;</span>Kembali ke Jadwal Dokumentasi</div>
+        <div class="section-title" style="font-size:25px; padding-bottom:10px; margin-bottom:14px;">Rekap Dokumentasi</div>
+        <div class="section-sub">Pilih bulan & tahun untuk lihat tugas tiap petugas.</div>
+        <div class="filter-row">
+          <select id="filterBulanDok" onchange="renderRekapDok()"></select>
+          <select id="filterTahunDok" onchange="renderRekapDok()"></select>
+        </div>
+        <div id="rekapDokArea"></div>
       </div>
     </div>
 
@@ -1324,6 +1351,7 @@ function getWarnaMusim(d){
    STATUS-SELESAI  : Tim Media, jam misa: kolom ketik "06:00, 08:00" diganti tombol pilih jam (06:00 sampai 19:00) + tombol jam lain. Belum diuji di HP.
    STATUS-SELESAI  : Tim Media tampilan: layar menu sendiri (Jadwal Dokumentasi, Yearbook, Album Kegiatan) dengan ikon, daftar kartu pindah dari pop-up ke halaman Jadwal Dokumentasi. Belum diuji di HP.
    STATUS-SELESAI  : Tim Media tahap 3 (30 Sep 2026): tombol Bisa / Tidak bisa untuk diri sendiri di kartu; notifikasi ke petugas yang baru ditugaskan (fungsi media-konfirmasi.js & media-notif.js). Belum diuji di Firebase/HP.
+   STATUS-SELESAI  : Tim Media tahap 4 (30 Sep 2026): Jadwal Dokumentasi jadi menu (Daftar Kartu, Rekap Dokumentasi). Rekap per bulan: jumlah tugas, Bisa/Menunggu/Tidak bisa, per peran. Belum diuji di HP.
                       Status orang dipertahankan saat kartu diubah. Satu orang tidak boleh di dua
                       slot. BELUM diuji di Firebase. Tombol Bisa/Tidak bisa (tahap 3) belum ada.
    STATUS-BELUM    : Tim Media tahap 3 (konfirmasi Bisa/Tidak bisa + notifikasi) dan tahap 4 (rekap).
@@ -3643,7 +3671,75 @@ function statusChipMedia(s){
 }
 function bukaTimMedia(){
   if(document.getElementById('modalOverlay').classList.contains('open')) closeModal();
-  showHomePanel('jadwalDok');
+  showHomePanel('dokDaftar');
+}
+function bukaRekapDokumentasi(){
+  const sBulan = document.getElementById('filterBulanDok');
+  const sTahun = document.getElementById('filterTahunDok');
+  const area = document.getElementById('rekapDokArea');
+  if(area) area.innerHTML = '<div class="empty-note">Memuat...</div>';
+  if(sBulan && !sBulan.options.length){
+    const namaBulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    sBulan.innerHTML = namaBulan.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+    const th = new Date().getFullYear();
+    sTahun.innerHTML = [th-1, th, th+1].map(y=>`<option value="${y}">${y}</option>`).join('');
+    sBulan.value = String(new Date().getMonth()+1);
+    sTahun.value = String(th);
+  }
+  muatMedia().then(renderRekapDok).catch(e=>{
+    console.error(e);
+    if(area) area.innerHTML = '<div class="empty-note">Rekap belum bisa dimuat. Coba lagi sebentar lagi.</div>';
+  });
+}
+function renderRekapDok(){
+  const area = document.getElementById('rekapDokArea');
+  if(!area) return;
+  const b = Number(document.getElementById('filterBulanDok').value);
+  const t = Number(document.getElementById('filterTahunDok').value);
+  const kartuBulan = mediaCache.filter(k=>{
+    if(!k.tanggal) return false;
+    const d = new Date(k.tanggal+'T00:00');
+    return d.getMonth()+1===b && d.getFullYear()===t;
+  }).sort((a,b2)=>(a.tanggal||'').localeCompare(b2.tanggal||''));
+
+  const per = {}; // petugasId -> ringkasan
+  let totalPenugasan = 0;
+  kartuBulan.forEach(k=>{
+    (k.peran||[]).forEach(r=>{
+      (r.petugas||[]).forEach(o=>{
+        const p = per[o.id] || (per[o.id] = {nama:o.nama, total:0, bisa:0, menunggu:0, tidak:0, peran:{}});
+        p.total++; totalPenugasan++;
+        if(o.status==='terkonfirmasi') p.bisa++;
+        else if(o.status==='ditolak') p.tidak++;
+        else p.menunggu++;
+        p.peran[r.label] = (p.peran[r.label]||0) + 1;
+      });
+    });
+  });
+
+  if(kartuBulan.length===0){
+    area.innerHTML = '<div class="empty-note">Belum ada kartu tugas di bulan ini.</div>';
+    return;
+  }
+  const urut = Object.values(per).sort((a,b2)=>b2.total-a.total || a.nama.localeCompare(b2.nama));
+  const baris = urut.map(p=>`
+    <div class="peng-card">
+      <div style="font-weight:700; font-size:19px; color:var(--text);">${escapeHtml(p.nama)} <span style="font-weight:600; color:var(--muted); font-size:16px;">· ${p.total} tugas</span></div>
+      <div style="font-size:16px; color:var(--muted); margin-top:4px;">Bisa ${p.bisa} · Menunggu ${p.menunggu} · Tidak bisa ${p.tidak}</div>
+      <div style="font-size:16px; color:var(--text); margin-top:4px;">${Object.entries(p.peran).map(([l,n])=>`${escapeHtml(l)} (${n}x)`).join(', ')}</div>
+    </div>`).join('');
+  const daftarKartu = kartuBulan.map(k=>{
+    const misa = (k.misa||[]).map(m=>m.jam).join(', ');
+    return `<div style="border-top:1px solid var(--line); padding:10px 0; font-size:16px;">
+      <div style="font-weight:700; font-size:17px;">${escapeHtml(k.kegiatan)}</div>
+      <div style="color:var(--muted);">${escapeHtml(tglMedia(k.tanggal))} · Misa: ${escapeHtml(misa||'-')}</div>
+    </div>`;
+  }).join('');
+  area.innerHTML = `
+    <div style="font-size:17px; margin:10px 0;">${kartuBulan.length} kartu · ${totalPenugasan} penugasan · ${urut.length} petugas</div>
+    ${baris}
+    <div style="font-family:'Sora',sans-serif; font-weight:700; font-size:18px; margin:16px 0 4px;">Kartu bulan ini</div>
+    ${daftarKartu}`;
 }
 function bukaJadwalDokumentasi(){
   const area = document.getElementById('mediaListArea');
@@ -3899,7 +3995,10 @@ function showHomePanel(name){
   document.getElementById('homePanel-absensi').classList.toggle('active', name==='absensi');
   document.getElementById('homePanel-timMedia').classList.toggle('active', name==='timMedia');
   document.getElementById('homePanel-jadwalDok').classList.toggle('active', name==='jadwalDok');
-  if(name==='jadwalDok') bukaJadwalDokumentasi();
+  document.getElementById('homePanel-dokDaftar').classList.toggle('active', name==='dokDaftar');
+  document.getElementById('homePanel-dokRekap').classList.toggle('active', name==='dokRekap');
+  if(name==='dokDaftar') bukaJadwalDokumentasi();
+  if(name==='dokRekap') bukaRekapDokumentasi();
   if(name==='jadwalIni') renderJadwalBulanIni();
   if(name==='rekap') renderRekap();
   if(name==='absensi') renderRekapAbsensi();
