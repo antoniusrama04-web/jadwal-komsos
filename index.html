@@ -846,14 +846,6 @@ nav.bottomnav button .ic-avatar-wrap > div{width:28px !important; height:28px !i
         </svg>
         <span class="icon-dot" id="updateDot" style="display:none;"></span>
       </button>
-      <button class="icon-action-btn" onclick="bukaBantuan()" title="Bantuan" aria-label="Bantuan">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="9"></circle>
-          <path d="M9.1 9a3 3 0 0 1 5.82 1c0 2-3 2-3 4"></path>
-          <line x1="12" y1="17.2" x2="12" y2="17.2"></line>
-        </svg>
-      </button>
-      
       <div class="role-badge" id="roleBadge" onclick="if(currentPetugasId) openPetugasDetail(currentPetugasId)" style="cursor:pointer;">Mode Lihat</div>
       <button class="icon-action-btn danger" onclick="logout()" title="Keluar" aria-label="Keluar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1374,9 +1366,18 @@ function getWarnaMusim(d){
                       Role editor hanya Anton & Bu Yani. Fungsi bisaKelolaOperator() dan
                       bisaKelolaMedia(). Pengumuman, akun, Kontrol PJ tetap editor saja.
                       Belum diuji di HP & Firebase.
-   STATUS-BELUM    : Menu bawah jadi Beranda+Profil (nomor 6), tombol Kembali + geser-back
+   STATUS-SELESAI  : Peran Pengembang (19 Des 2026): tanda 'pengembang' = true di akun
+                      Anton (Firebase Console). Fungsi bisaPengembang(). Hanya Anton.
+                      Belum dipakai di fitur mana pun (menunggu nomor 9).
+   STATUS-SELESAI  : Hapus duplikat Tentang/Bantuan (19 Des 2026): tinggal di Beranda
+                      ("Tentang Aplikasi"). Dihapus dari ikon pojok atas dan dari menu Profil.
+                      Ikon emoji 🆕 di menu Profil juga diganti ikon SVG.
                       lewat riwayat (nomor 7), hapus duplikat Tentang Aplikasi di ikon
                       atas & menu Profil (nomor 8), gating "pengembang" (nomor 9).
+   STATUS-SELESAI  : Pesan fitur belum jadi (19 Des 2026): pengguna biasa dapat "Fitur X
+                      sedang dikerjakan, belum bisa dibuka." Pengembang (bisaPengembang())
+                      dapat halaman keterangan. Belum diuji di HP.
+
    ===================================================================================== */
 
 /* ---------------- PEMBARUAN APLIKASI (changelog in-app) ----------------
@@ -3014,8 +3015,7 @@ function bukaMenuAkun(){
   document.getElementById('modalTitle').textContent = 'Menu';
   document.getElementById('modalBody').innerHTML = `<div class="menu-user"><b>${escapeHtml(nama)}</b><small>${rb ? escapeHtml(rb.textContent) : ''}</small></div>`
     + (currentPetugasId ? item('<svg class="ico"><use href="#i-user"/></svg>','Profil saya','bukaProfilSendiri()') : '')
-    + item('🆕','Pembaruan Aplikasi','bukaPembaruan()')
-    + item('<svg class="ico"><use href="#i-help"/></svg>','Bantuan','bukaBantuan()')
+    + item('<svg class="ico"><use href="#i-sparkles"/></svg>','Pembaruan Aplikasi','bukaPembaruan()')
     + item(document.documentElement.getAttribute('data-theme')==='light' ? '<svg class="ico"><use href="#i-moon"/></svg>' : '<svg class="ico"><use href="#i-sun"/></svg>', document.documentElement.getAttribute('data-theme')==='light' ? 'Mode Gelap' : 'Mode Terang', 'toggleTheme()')
     + (currentRole==='editor' ? item('<svg class="ico"><use href="#i-flask"/></svg>','Kirim notifikasi uji coba','kirimNotifikasiUjiCoba()') : '')
     + item('<svg class="ico"><use href="#i-log-out"/></svg>','Keluar','logout()','danger');
@@ -3674,8 +3674,20 @@ function renderRekap(){
 }
 
 // Dipakai tombol yang fiturnya belum jadi (Tim Lapangan, Tim Media, Kalender DPP).
+// Fitur yang belum jadi. Pengguna biasa dapat pesan singkat. Pengembang (tanda 'pengembang')
+// bisa membuka halaman keterangan supaya bisa mengecek fitur yang sedang dikerjakan.
 function fiturBelumTersedia(nama){
-  showToast(`Fitur ${nama} belum bisa dibuka karena sedang dikerjakan oleh pengembang.`);
+  if(!bisaPengembang()){
+    showToast(`Fitur ${nama} sedang dikerjakan, belum bisa dibuka.`);
+    return;
+  }
+  document.getElementById('modalTitle').textContent = nama;
+  document.getElementById('modalBody').innerHTML = `
+    <div style="font-size:18px; line-height:1.5;">
+      <p style="margin:0 0 10px;"><b>Belum jadi.</b> Fitur ini masih dalam pengerjaan.</p>
+      <p style="margin:0; color:var(--muted); font-size:16px;">Hanya pengembang yang bisa melihat halaman ini. Pengguna lain melihat pesan singkat.</p>
+    </div>`;
+  document.getElementById('modalOverlay').classList.add('open');
 }
 
 /* ---------------- TIM MEDIA (tahap 2: daftar, buat, ubah, hapus kartu) ----------------
@@ -3694,6 +3706,11 @@ const STATUS_MEDIA = {menunggu:'Menunggu', terkonfirmasi:'Terkonfirmasi', ditola
 const INPUT_MEDIA = 'width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:12px; font-family:inherit; font-size:17px; background:var(--field-bg); color:#1A2033;';
 let mediaCache = [];
 
+// Pengembang: hanya akun dengan tanda 'pengembang' = true (diisi lewat Firebase Console,
+// khusus Anton). Dipakai untuk fitur yang sedang dikerjakan.
+function bisaPengembang(){
+  return !!(currentUserData && currentUserData.pengembang === true);
+}
 // PJ Tim Operator (tanda pjTimOperator) boleh mengatur jadwal Tim Operator.
 function bisaKelolaOperator(){
   return currentRole === 'editor' || !!(currentUserData && currentUserData.pjTimOperator === true);
