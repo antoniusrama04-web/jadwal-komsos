@@ -21,7 +21,7 @@ exports.handler = async (event) => {
 
   try {
     const caller = (await db.collection('komsos-users').doc(uid).get()).data() || {};
-    if (!(caller.role === 'editor' || caller.pjTim === true)) {
+    if (!(caller.role === 'editor' || caller.pjTimMedia === true)) {
       return res(403, { error: 'Hanya PJ yang boleh mengirim notifikasi tugas dokumentasi.' });
     }
     const body = JSON.parse(event.body || '{}');

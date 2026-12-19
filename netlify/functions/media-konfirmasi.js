@@ -1,7 +1,7 @@
 // Netlify Function: konfirmasi Bisa / Tidak bisa oleh petugas Tim Media (tahap 3).
 // Petugas hanya boleh mengubah statusnya SENDIRI, dan hanya di kartu & peran tempat
 // dia tercatat. Dicek di server, bukan di browser.
-// Kalau petugas menekan "Tidak bisa", PJ Media (pjTim) dan semua editor diberi notifikasi.
+// Kalau petugas menekan "Tidak bisa", PJ Media (pjTimMedia) dan semua editor diberi notifikasi.
 const admin = require('firebase-admin');
 const { kirimNotifikasi } = require('./lib/tokens');
 
@@ -19,14 +19,14 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 const res = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 
-// Penerima: akun PJ Media (pjTim === true) dan semua akun editor. Orang yang menolak
+// Penerima: akun PJ Media (pjTimMedia === true) dan semua akun editor. Orang yang menolak
 // sendiri tidak dikirimi (dia sudah tahu).
 async function kabarkanPenolakan({ uid, info, alasan, kartuId }) {
   const usersSnap = await db.collection('komsos-users').get();
   const pilih = [];
   usersSnap.forEach((doc) => {
     const u = doc.data() || {};
-    if (doc.id !== uid && (u.role === 'editor' || u.pjTim === true)) pilih.push(doc);
+    if (doc.id !== uid && (u.role === 'editor' || u.pjTimMedia === true)) pilih.push(doc);
   });
   if (pilih.length === 0) return;
   const hasil = await kirimNotifikasi({
