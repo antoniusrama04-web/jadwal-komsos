@@ -1356,6 +1356,10 @@ function getWarnaMusim(d){
                       slot. BELUM diuji di Firebase. Tombol Bisa/Tidak bisa (tahap 3) belum ada.
    STATUS-SELESAI  : Tim Media perbaikan (1 Okt 2026): form Kartu Baru/Ubah dan detail kartu tidak muncul karena pop-up tidak dibuka sejak daftar pindah ke halaman; sudah ditambah perintah buka pop-up di formKartuMedia dan bukaDetailMedia. Belum diuji di HP.
    STATUS-BELUM    : Tim Media tahap 3 (konfirmasi Bisa/Tidak bisa + notifikasi) dan tahap 4 (rekap).
+   STATUS-SELESAI  : Tombol Back untuk panel Beranda (19 Des 2026): perpindahan antar
+                      panel (Tim Media, Tim Operator, dll) kini tercatat di riwayat HP, jadi
+                      Back kembali ke menu Beranda. Lihat homePanelAktif & showHomePanel().
+                      Belum diuji di HP.
    STATUS-BELUM    : Menu bawah jadi Beranda+Profil (nomor 6), tombol Kembali + geser-back
                       lewat riwayat (nomor 7), hapus duplikat Tentang Aplikasi di ikon
                       atas & menu Profil (nomor 8), gating "pengembang" (nomor 9).
@@ -2651,6 +2655,12 @@ window.addEventListener('popstate', (e)=>{
   if(sheetPushed){
     if(modalLocked){ history.pushState({modal:1}, ''); return; }
     sheetPushed = false; closeModal(); return;
+  }
+  // Panel Beranda: Back dari panel kembali ke menu; maju lagi membuka panelnya.
+  const panelState = e.state && e.state.panel;
+  if(panelState && panelState !== homePanelAktif){ showHomePanel(panelState, true); return; }
+  if(!panelState && homePanelAktif !== 'menu' && (!e.state || e.state.page === 'home')){
+    showHomePanel('menu', true); return;
   }
   goPage((e.state && e.state.page) || 'home', true);
 });
@@ -3990,7 +4000,22 @@ async function hapusKartuMedia(id){
   }
 }
 
-function showHomePanel(name){
+// Panel Beranda dicatat di riwayat HP supaya tombol Back kembali ke menu Beranda,
+// bukan langsung keluar aplikasi.
+let homePanelAktif = 'menu';
+function showHomePanel(name, dariPop){
+  if(!dariPop && name !== homePanelAktif){
+    if(name === 'menu'){
+      // Kembali ke menu lewat tombol di layar: pakai Back supaya riwayat ikut rapi.
+      // Tampilannya diubah oleh popstate (dariPop = true).
+      try{ history.back(); return; }catch(e){}
+    }else if(homePanelAktif === 'menu'){
+      try{ history.pushState({panel:name}, ''); }catch(e){}
+    }else{
+      try{ history.replaceState({panel:name}, ''); }catch(e){}
+    }
+  }
+  homePanelAktif = name;
   document.getElementById('homeMenuWrap').style.display = (name==='menu') ? 'block' : 'none';
   document.getElementById('homePanel-timOperator').classList.toggle('active', name==='timOperator');
   document.getElementById('homePanel-jadwalIni').classList.toggle('active', name==='jadwalIni');
