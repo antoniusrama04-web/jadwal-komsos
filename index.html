@@ -1354,6 +1354,7 @@ function getWarnaMusim(d){
    STATUS-SELESAI  : Tim Media tahap 4 (30 Sep 2026): Jadwal Dokumentasi jadi menu (Daftar Kartu, Rekap Dokumentasi). Rekap per bulan: jumlah tugas, Bisa/Menunggu/Tidak bisa, per peran. Belum diuji di HP.
                       Status orang dipertahankan saat kartu diubah. Satu orang tidak boleh di dua
                       slot. BELUM diuji di Firebase. Tombol Bisa/Tidak bisa (tahap 3) belum ada.
+   STATUS-SELESAI  : Tim Media perbaikan (1 Okt 2026): form Kartu Baru/Ubah dan detail kartu tidak muncul karena pop-up tidak dibuka sejak daftar pindah ke halaman; sudah ditambah perintah buka pop-up di formKartuMedia dan bukaDetailMedia. Belum diuji di HP.
    STATUS-BELUM    : Tim Media tahap 3 (konfirmasi Bisa/Tidak bisa + notifikasi) dan tahap 4 (rekap).
    STATUS-BELUM    : Menu bawah jadi Beranda+Profil (nomor 6), tombol Kembali + geser-back
                       lewat riwayat (nomor 7), hapus duplikat Tentang Aplikasi di ikon
@@ -3789,6 +3790,7 @@ function bukaDetailMedia(id){
     <div style="font-size:17px; margin-top:4px;">Misa: ${escapeHtml(misa||'-')}</div>
     ${peranHtml}${aksi}
     <button class="btn-secondary" style="width:100%; margin-top:16px;" onclick="bukaTimMedia()">← Kembali ke daftar</button>`;
+  document.getElementById('modalOverlay').classList.add('open');
 }
 let mediaJamTerpilih = [];
 const JAM_PILIH_MEDIA = ['06:00','08:00','10:00','16:00','18:00','19:00'];
@@ -3857,6 +3859,7 @@ function formKartuMedia(id){
     <button class="btn-primary" style="width:100%;" onclick="simpanKartuMedia('${k?k.id:''}')">Simpan Kartu</button>
     <button class="btn-secondary" style="width:100%; margin-top:10px;" onclick="${k?`bukaDetailMedia('${k.id}')`:'bukaTimMedia()'}">Batal</button>`;
   renderJamMediaArea();
+  document.getElementById('modalOverlay').classList.add('open');
 }
 function tombolKonfirmasiMedia(kartuId, kode){
   return `<div style="display:flex; gap:8px; margin-top:8px;">
