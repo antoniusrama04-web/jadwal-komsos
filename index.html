@@ -1366,6 +1366,12 @@ function getWarnaMusim(d){
                       tombol Back fisik lewat plugin @capacitor/app (butuh APK baru), kartu
                       Tim Media seperti Tim Operator, notifikasi penolakan (server, lihat
                       netlify/functions/media-konfirmasi.js). Belum diuji di HP.
+   STATUS-SELESAI  : Label jabatan di bawah nama (19 Des 2026): editor mengisi kolom
+                      "Jabatan" di Profil petugas (Kontrol PJ), tampil di daftar petugas dan
+                      profil. Disimpan di petugas-list (bisa dibaca semua). Belum diuji di HP.
+   STATUS-BELUM    : Rencana tanda per tim (pjTimOperator / pjTimMedia / pjTimLapangan) dan
+                      role editor hanya untuk Anton & Bu Yani. Menunggu keputusan PJ Operator
+                      (A/B/C) dari pemilik. Belum dikerjakan.
    STATUS-BELUM    : Menu bawah jadi Beranda+Profil (nomor 6), tombol Kembali + geser-back
                       lewat riwayat (nomor 7), hapus duplikat Tentang Aplikasi di ikon
                       atas & menu Profil (nomor 8), gating "pengembang" (nomor 9).
@@ -4367,6 +4373,7 @@ function renderPetugas(){
         ${avatarHtml(profil, p.nama, 38)}
         <div style="min-width:0; flex:1;">
           <span class="nm" style="display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.nama)}${ultah}</span>
+          ${p.jabatan ? `<span style="display:block; font-size:16px; font-weight:700; color:var(--green); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.jabatan)}</span>` : ''}
           ${(currentRole==='editor' && petugasAdaAkun && !petugasAdaAkun.has(p.id) && !p.nonaktif) ? '<span class="belum-akun">Belum punya akun</span>' : ''}
         </div>
       </div>`;
@@ -4391,6 +4398,18 @@ function renderPetugas(){
   }).join('');
 }
 
+async function simpanJabatanPetugas(id){
+  if(currentRole !== 'editor'){ showToast('Hanya PJ yang bisa mengubah jabatan.'); return; }
+  const p = petugasList.find(x=>x.id===id);
+  if(!p) return;
+  const val = ((document.getElementById('editJabatan_'+id) || {}).value || '').trim().slice(0,40);
+  p.jabatan = val;
+  try{ await saveList('petugas-list', petugasList); }
+  catch(e){ console.error(e); showToast('Gagal menyimpan jabatan.'); return; }
+  renderPetugas();
+  openPetugasDetail(id);
+  showToast(val ? 'Jabatan disimpan.' : 'Jabatan dihapus.');
+}
 function openPetugasDetail(id){
   const p = petugasList.find(x=>x.id===id);
   const hist = riwayatPetugas(id);
@@ -4412,6 +4431,7 @@ function openPetugasDetail(id){
       ${avatarHtml(profil, p.nama, 72)}
       <div>
         <div class="nama-besar">${escapeHtml(p.nama)}</div>
+        ${p.jabatan ? `<div style="font-size:17px; font-weight:700; color:var(--green); margin-top:2px;">${escapeHtml(p.jabatan)}</div>` : ''}
         ${ultahBadge}
         ${alasanNonaktifBadge}
       </div>
@@ -4467,6 +4487,13 @@ function openPetugasDetail(id){
           <button class="btn-secondary" style="color:var(--maroon); border-color:var(--maroon-bg);" onclick="hapusPetugas('${id}')"><svg class="ico"><use href="#i-trash"/></svg> Hapus Petugas</button>
         </div>
         <div class="section-sub" style="margin:8px 0 0;">Nonaktif = tidak dipilih fitur "Isi Otomatis" &amp; tidak kena target jadwal, tapi namanya tetap ada &amp; masih bisa dipilih manual sewaktu-waktu. Ganti nama sekarang cuma bisa dilakukan sendiri oleh pemilik akun lewat profilnya.</div>
+      </div>
+      <div class="profil-edit-block">
+        <label>Jabatan (tampil di bawah nama)</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="editJabatan_${id}" maxlength="40" value="${escapeHtml(p.jabatan||'')}" placeholder="Contoh: PJ Tim Operator" style="flex:1; padding:9px 10px; border:1px solid transparent; border-radius:8px; font-family:inherit; font-size:17px; background:var(--field-bg); color:#1A2033;">
+          <button class="btn-secondary" onclick="simpanJabatanPetugas('${id}')">Simpan</button>
+        </div>
       </div>
       <div class="profil-edit-block">
         <label style="margin-bottom:6px;">Riwayat "Nyangkut" di Petugas Lain?</label>
